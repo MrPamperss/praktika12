@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>RDComics</title>
+<link rel="stylesheet" href="style.css">
+
+<style>
+/* ===== Стили карточек ===== */
+.series-title{
+  grid-column: 1 / -1;
+  font-size: 22px;
+  font-weight: 700;
+  margin-top: 25px;
+  margin-bottom: 5px;
+  padding-bottom: 8px;
+  border-bottom: 2px solid #2a2a33;
+}
+
+.home-page .comic-info h3{
+  margin:0 0 4px;
+}
+
+.home-page .comic-meta{
+  margin-top:0;
+  margin-bottom:8px;
+  font-size:13px;
+  color:#9ca3af;
+  font-weight:500;
+}
+
+/* ===== ПАГИНАЦИЯ ===== */
+.pagination{
+  display:flex;
+  justify-content:center;
+  gap:8px;
+  margin-top:30px;
+  flex-wrap:wrap;
+}
+
+.page-btn{
+  background:#1f1f26;
+  border:none;
+  color:white;
+  padding:6px 12px;
+  border-radius:6px;
+  cursor:pointer;
+  font-size:14px;
+}
+
+.page-btn:hover{
+  background:#2d2d36;
+}
+
+.page-btn.active{
+  background:#ef4444;
+}
+
+/* ===== ИКОНКИ ===== */
+.poster-wrapper{ position:relative; }
+
+.card-actions{
+  position:absolute;
+  top:8px;
+  right:8px;
+  display:flex;
+  gap:6px;
+  opacity:0;
+  transition:0.2s;
+}
+
+.comic-card:hover .card-actions{ opacity:1; }
+
+.icon-btn{
+  width:28px;
+  height:28px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  border-radius:6px;
+  background:rgba(0,0,0,0.6);
+  cursor:pointer;
+  font-size:16px;
+  border:1px solid rgba(255,255,255,0.2);
+  transition: 0.2s;
+  color: white;
+}
+
+</style>
+</head>
+
+<body>
+<header class="header" style="display:flex;align-items:center;justify-content:space-between;padding:15px 40px;flex-wrap:wrap;gap:20px;">
+  <div style="display:flex;align-items:center;gap:25px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:5px;">
+      <img src="https://cdn3.iconfinder.com/data/icons/entertainment-filled-outline/512/documentary-film-shoot-ostrich-entertainment-512.png" style="width:50px;">
+      <span style="font-size:22px;font-weight:700;">RD-Comics</span>
+    </div>
+    <div class="tabs">
+      <button class="tab active" data-type="all">Все</button>
+      <button class="tab" data-type="new">Новинки</button>
+      <button class="tab" data-type="popular">Популярное</button>
+      <button class="tab" data-type="chapters">По главам</button>
+    </div>
+  </div>
+
+  <div style="display:flex;align-items:center;gap:15px;">
+    <div class="search-wrapper">
+      <input type="text" id="searchInput" placeholder="Поиск...">
+    </div>
+    <img id="userAvatar" src="https://i.imgur.com/2DhmtJ4.png" onclick="location.href='profile.html'" style="width:36px;height:36px;border-radius:50%;cursor:pointer;display:none;">
+    <button id="authButton" class="auth-btn">Войти</button>
+  </div>
+</header>
+
+<main>
+  <div id="comicsGrid" class="grid"></div>
+  <div id="loader" class="loader">Загрузка...</div>
+  <div id="pagination" class="pagination"></div>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, getDocs, query, orderBy, doc, getDoc, updateDoc, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyBPRnDBP0bUB0cRCZdKzvoO_VBzFfVxxeg",
+authDomain: "comic-reader-2351e.firebaseapp.com",
+projectId: "comic-reader-2351e",
+storageBucket: "comic-reader-2351e",
+messagingSenderId: "108830219636",
+appId: "1:108830219636:web:c298b66ab7991d5606e021"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+const grid = document.getElementById("comicsGrid");
+const loader = document.getElementById("loader");
+const pagination = document.getElementById("pagination");
+
+const searchInput = document.getElementById("searchInput");
+const tabs = document.querySelectorAll(".tab");
+const authButton = document.getElementById("authButton");
+const userAvatar = document.getElementById("userAvatar");
+
+let currentCategory = "all";
+let allComics = [];
+let currentPage = 1;
+const comicsPerPage = 12;
+let userData = { favorites: [], viewed: [] };
+
+// Сначала ждем загрузки данных пользователя
+onAuthStateChanged(auth, async (user) => {
+  if (user) {
+    authButton.textContent = "Выйти";
+    authButton.onclick = async () => { await signOut(auth); location.reload(); };
+    userAvatar.style.display = "block";
+
+    const ref = doc(db, "users", user.uid);
+    const snap = await getDoc(ref);
+    userData = snap.exists() ? snap.data() : { favorites: [], viewed: [] };
+    if(userData.avatar) userAvatar.src = userData.avatar;
+
+    // Рендер комиксов только после загрузки userData
+    loadComics(currentCategory);
+
+  } else {
+    userAvatar.style.display = "none";
+    authButton.textContent = "Войти";
+    authButton.onclick = () => window.location.href = "login.html";
+
+    // Рендер без userData
+    loadComics(currentCategory);
+  }
+});
+
+async function loadComics(type){
+  loader.style.display = "block";
+  grid.innerHTML = "";
+  pagination.innerHTML = "";
+  currentPage = 1;
+  if(type === "all") document.body.classList.add("home-page"); else document.body.classList.remove("home-page");
+
+  const q = query(collection(db,"comics"), orderBy("number","asc"));
+  const snapshot = await getDocs(q);
+  allComics = snapshot.docs.map(doc=>({id:doc.id,...doc.data()}));
+
+  if(type==="all"){
+    const firstIssues = {};
+    const usedTitles = new Set();
+    allComics.forEach(c=>{
+      if(!c.series) return;
+      const cleanSeries = c.series.toLowerCase().trim();
+      const cleanTitle = (c.title || "").replace(/#\d+/g,"").trim();
+      if(cleanSeries === "classic") return;
+      if(usedTitles.has(cleanTitle)) return;
+      if(!firstIssues[cleanSeries] || (Number(c.number)||0) < (Number(firstIssues[cleanSeries].number)||0)){
+        firstIssues[cleanSeries] = c;
+        usedTitles.add(cleanTitle);
+      }
+    });
+    paginate(Object.values(firstIssues));
+  } else if(type==="new"){
+    const seriesGroups = {};
+    allComics.forEach(c=>{
+      if(!c.series) return;
+      const cleanSeries = c.series.toLowerCase().trim();
+      const cleanTitle = (c.title || "").toLowerCase();
+      if(cleanSeries.includes("absolute") || cleanTitle.includes("2025")){
+        if(!seriesGroups[cleanSeries] || (Number(c.number)||0) < (Number(seriesGroups[cleanSeries].number)||0)){
+          seriesGroups[cleanSeries] = c;
+        }
+      }
+    });
+    paginate(Object.values(seriesGroups));
+  } else if(type==="chapters"){
+    renderChapters();
+  } else {
+    paginate(allComics);
+  }
+  loader.style.display="none";
+}
+
+function paginate(data){
+  const start = (currentPage - 1) * comicsPerPage;
+  const end = start + comicsPerPage;
+  const paginated = data.slice(start,end);
+  renderComics(paginated);
+  renderPagination(data.length,data);
+}
+
+function renderPagination(total,data){
+  pagination.innerHTML="";
+  const pages = Math.ceil(total/comicsPerPage);
+  for(let i=1;i<=pages;i++){
+    const btn=document.createElement("button");
+    btn.className="page-btn";
+    if(i===currentPage) btn.classList.add("active");
+    btn.textContent=i;
+    btn.onclick=()=>{currentPage=i;paginate(data);window.scrollTo(0,0);};
+    pagination.appendChild(btn);
+  }
+}
+
+function renderComics(data){
+  grid.innerHTML="";
+  data.forEach(comic=>{
+    const cleanTitle = (comic.title || "").replace(/#\d+/g,"").trim();
+    const card=document.createElement("div");
+    card.className="comic-card";
+    card.innerHTML=`
+      <div class="poster-wrapper">
+        <div class="card-actions">
+          <div class="icon-btn favorite" data-id="${comic.id}">☆</div>
+          <div class="icon-btn viewed" data-id="${comic.id}">👁</div>
+        </div>
+        <img src="${comic.cover}">
+      </div>
+      <div class="comic-info">
+        <h3>${cleanTitle}</h3>
+        ${currentCategory === "all" && comic.publisher && comic.year ? `<div class="comic-meta">${comic.publisher} / ${comic.year}</div>` : ""}
+        <button onclick="location.href='reader.html?id=${comic.id}'">Читать</button>
+      </div>
+    `;
+    grid.appendChild(card);
+
+    const fav = card.querySelector(".favorite");
+    const view = card.querySelector(".viewed");
+
+    // Подсветка активных иконок при загрузке
+    if(userData.favorites?.includes(comic.id)) fav.classList.add("active");
+    if(userData.viewed?.includes(comic.id)) view.classList.add("active");
+
+    fav.addEventListener("click", async (e)=>{
+      e.stopPropagation();
+      const active = fav.classList.toggle("active");
+      await updateDoc(doc(db,"users",auth.currentUser.uid),{
+        favorites: active ? arrayUnion(comic.id) : arrayRemove(comic.id)
+      });
+    });
+    view.addEventListener("click", async (e)=>{
+      e.stopPropagation();
+      const active = view.classList.toggle("active");
+      await updateDoc(doc(db,"users",auth.currentUser.uid),{
+        viewed: active ? arrayUnion(comic.id) : arrayRemove(comic.id)
+      });
+    });
+  });
+}
+
+/* ===== ПО ГЛАВАМ ===== */
+function renderChapters(){
+  grid.innerHTML="";
+  pagination.innerHTML="";
+  const seriesMapping={"spiderman":"Ultimate Spider-Man","superman":"Superman: American Alien","batman":"Batman (2025-)"};
+  const groups={}; const seriesNames={};
+  allComics.forEach(c=>{
+    if(!c.series) return;
+    const key=c.series.toLowerCase().trim();
+    if(!groups[key]) groups[key]=[];
+    groups[key].push(c);
+    if(!seriesNames[key]) seriesNames[key]=seriesMapping[key] || c.series;
+  });
+  const filteredSeries = Object.entries(groups).filter(([series,comics])=>comics.length>=2).sort((a,b)=>b[1].length-a[1].length);
+  filteredSeries.forEach(([key,comics])=>{
+    const titleDiv=document.createElement("div");
+    titleDiv.className="series-title";
+    titleDiv.textContent=seriesNames[key];
+    grid.appendChild(titleDiv);
+    comics.sort((a,b)=>(Number(a.number)||0)-(Number(b.number)||0)).forEach(c=>{
+      const card=document.createElement("div");
+      card.className="comic-card";
+      card.innerHTML=`
+        <div class="poster-wrapper">
+          <img src="${c.cover}">
+        </div>
+        <div class="comic-info">
+          <h3>${c.title}</h3>
+          <button onclick="location.href='reader.html?id=${c.id}'">Читать</button>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  });
+}
+
+/* ===== ТАБЫ ===== */
+tabs.forEach(tab=>{
+  tab.addEventListener("click",()=>{
+    tabs.forEach(t=>t.classList.remove("active"));
+    tab.classList.add("active");
+    currentCategory=tab.dataset.type;
+    loadComics(currentCategory);
+  });
+});
+
+/* ===== ПОИСК ===== */
+searchInput.addEventListener("input",()=>{
+  const value=searchInput.value.toLowerCase();
+  const filtered=allComics.filter(c=>c.title?.toLowerCase().includes(value));
+  paginate(filtered);
+});
+</script>
+</body>
+</html>

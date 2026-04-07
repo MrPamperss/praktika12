@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Вход</title>
+
+<style>
+body {
+  margin: 0;
+  background: #0f0f12;
+  font-family: Arial;
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.container {
+  width: 320px;
+  background: #16161c;
+  padding: 25px;
+  border-radius: 14px;
+  box-shadow: 0 0 25px rgba(0,0,0,0.6);
+}
+
+h2 {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+input {
+  width: 100%;
+  padding: 10px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  border: none;
+  background: #1f1f24;
+  color: white;
+}
+
+button {
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #3b82f6;
+  color: white;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #2563eb;
+}
+
+.link-text {
+  text-align: center;
+  margin-top: 15px;
+  font-size: 14px;
+}
+
+.link-text a {
+  color: #3b82f6;
+  text-decoration: none;
+}
+
+.link-text a:hover {
+  text-decoration: underline;
+}
+
+.back {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  background: rgba(255,255,255,0.1);
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div class="back" onclick="location.href='index.html'">← Назад</div>
+
+<div class="container">
+<h2>Вход</h2>
+
+<input type="email" id="email" placeholder="Email">
+<input type="password" id="password" placeholder="Пароль">
+
+<button onclick="login()">Войти</button>
+
+<div class="link-text">
+Нет аккаунта?
+<a href="register.html">Зарегистрируйтесь</a>
+</div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBPRnDBP0bUB0cRCZdKzvoO_VBzFfVxxeg",
+  authDomain: "comic-reader-2351e.firebaseapp.com",
+  projectId: "comic-reader-2351e",
+  storageBucket: "comic-reader-2351e.firebasestorage.app",
+  messagingSenderId: "108830219636",
+  appId: "1:108830219636:web:c298b66ab7991d5606e021"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+window.login = async function () {
+
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  try {
+    await signInWithEmailAndPassword(auth, email, password);
+    location.href = "profile.html";
+  } catch (e) {
+    alert("Ошибка входа");
+  }
+}
+</script>
+
+</body>
+</html>

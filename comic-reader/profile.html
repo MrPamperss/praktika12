@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Личный кабинет</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #0f0f14;
+  color: white;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  padding: 15px 20px;
+  border-bottom: 1px solid #1f1f24;
+}
+
+.back {
+  background: #1f1f24;
+  border: none;
+  color: white;
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-right: 15px;
+  transition: 0.2s;
+}
+
+.back:hover {
+  background: #2b2b33;
+}
+
+.title {
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.container {
+  max-width: 700px;
+  margin: 40px auto;
+  background: #16161c;
+  padding: 30px;
+  border-radius: 14px;
+  border: 1px solid #1f1f24;
+}
+
+.avatar-block {
+  text-align: center;
+  margin-bottom: 25px;
+}
+
+.avatar {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  border: 3px solid #2a2a33;
+  margin-bottom: 10px;
+}
+
+input[type="file"] {
+  color: #aaa;
+}
+
+label {
+  display: block;
+  margin-top: 15px;
+  margin-bottom: 6px;
+  color: #aaa;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 10px;
+  background: #0f0f14;
+  border: 1px solid #2a2a33;
+  border-radius: 8px;
+  color: white;
+}
+
+.save {
+  margin-top: 20px;
+  width: 100%;
+  padding: 12px;
+  background: #3b82f6;
+  border: none;
+  border-radius: 10px;
+  color: white;
+  font-size: 15px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.save:hover {
+  background: #2563eb;
+}
+
+.status {
+  margin-top: 15px;
+  text-align: center;
+  color: #6ee7b7;
+}
+
+/* ===== Комиксы в профиле (мини-версии) ===== */
+.comics-section {
+  margin-top: 30px;
+}
+
+.comics-section h2 {
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+
+.comics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+  gap: 12px;
+}
+
+/* Мини-версия карточек, как на главной */
+.comic-card {
+  background: linear-gradient(145deg, #16161c, #121218);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #1f1f24;
+  display: flex;
+  flex-direction: column;
+  transition: 0.25s ease;
+  cursor: pointer;
+}
+
+.comic-card:hover {
+  transform: translateY(-8px);
+  border-color: #2d7ef7;
+}
+
+.comic-card img {
+  width: 100%;
+  display: block;
+}
+
+/* Название под картинкой */
+.comic-title {
+  padding: 6px 8px;
+  font-size: 13px;
+  text-align: center;
+  color: white;
+  background: transparent;
+}
+
+/* ===== Крестик для удаления ===== */
+.remove-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: rgba(255,255,255,0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  color: black;
+  font-size: 16px;
+  opacity: 0;
+  transition: 0.2s;
+}
+
+.comic-card:hover .remove-btn {
+  opacity: 1;
+}
+</style>
+</head>
+
+<body>
+
+<div class="header">
+  <button class="back" onclick="goHome()">← Назад</button>
+  <div class="title">Личный кабинет</div>
+</div>
+
+<div class="container">
+
+<div class="avatar-block">
+  <img id="avatarPreview" class="avatar" src="https://cdn-icons-png.flaticon.com/512/149/149071.png">
+  <br>
+  <input type="file" id="avatarInput">
+</div>
+
+<label>Ник</label>
+<input type="text" id="nickname" placeholder="Введите ник">
+
+<button class="save" onclick="saveProfile()">Сохранить</button>
+
+<div class="status" id="status"></div>
+
+<!-- ===== Избранные и Просмотренные комиксы ===== -->
+<div class="comics-section" id="favoritesSection">
+  <h2>Избранные</h2>
+  <div class="comics-grid" id="favoritesGrid"></div>
+</div>
+
+<div class="comics-section" id="viewedSection">
+  <h2>Просмотренные</h2>
+  <div class="comics-grid" id="viewedGrid"></div>
+</div>
+
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+apiKey: "AIzaSyBPRnDBP0bUB0cRCZdKzvoO_VBzFfVxxeg",
+authDomain: "comic-reader-2351e.firebaseapp.com",
+projectId: "comic-reader-2351e",
+storageBucket: "comic-reader-2351e.firebasestorage.app",
+messagingSenderId: "108830219636",
+appId: "1:108830219636:web:c298b66ab7991d5606e021"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+let userId = null;
+let avatarBase64 = null;
+let userData = { favorites: [], viewed: [] };
+
+const favoritesGrid = document.getElementById("favoritesGrid");
+const viewedGrid = document.getElementById("viewedGrid");
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) location.href = "login.html";
+
+  userId = user.uid;
+
+  const ref = doc(db, "users", userId);
+  const snap = await getDoc(ref);
+  userData = snap.exists() ? snap.data() : { favorites: [], viewed: [] };
+
+  if (userData.avatar) avatarBase64 = userData.avatar;
+  document.getElementById("avatarPreview").src = avatarBase64 || "https://cdn-icons-png.flaticon.com/512/149/149071.png";
+  if (userData.nickname) document.getElementById("nickname").value = userData.nickname;
+
+  renderComicsSection();
+});
+
+// ===== Загрузка аватара =====
+document.getElementById("avatarInput").addEventListener("change", function() {
+  const file = this.files[0];
+  const reader = new FileReader();
+  reader.onload = function () {
+    avatarBase64 = reader.result;
+    document.getElementById("avatarPreview").src = avatarBase64;
+  };
+  reader.readAsDataURL(file);
+});
+
+// ===== Сохранение профиля =====
+async function saveProfile() {
+  const nickname = document.getElementById("nickname").value;
+  await setDoc(doc(db, "users", userId), {
+    nickname: nickname,
+    avatar: avatarBase64,
+    favorites: userData.favorites || [],
+    viewed: userData.viewed || []
+  });
+  document.getElementById("status").innerText = "Профиль сохранён";
+}
+
+// ===== Рендер карточек с кнопкой удаления =====
+async function renderComicsSection() {
+  favoritesGrid.innerHTML = "";
+  viewedGrid.innerHTML = "";
+
+  for (const id of userData.favorites || []) {
+    const comic = await getComic(id);
+    if (!comic) continue;
+    const card = createComicCard(comic, "favorites");
+    favoritesGrid.appendChild(card);
+  }
+
+  for (const id of userData.viewed || []) {
+    const comic = await getComic(id);
+    if (!comic) continue;
+    const card = createComicCard(comic, "viewed");
+    viewedGrid.appendChild(card);
+  }
+}
+
+// ===== Получаем данные комикса =====
+async function getComic(id) {
+  const snap = await getDoc(doc(db, "comics", id));
+  return snap.exists() ? { ...snap.data(), id } : null;
+}
+
+// ===== Создаем карточку комикса с крестиком =====
+function createComicCard(comic, type) {
+  const card = document.createElement("div");
+  card.className = "comic-card";
+
+  card.innerHTML = `
+    <img src="${comic.cover}" alt="${comic.title}">
+    <div class="comic-title">${comic.title}</div>
+    <div class="remove-btn">×</div>
+  `;
+
+  const removeBtn = card.querySelector(".remove-btn");
+  removeBtn.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    userData[type] = userData[type].filter(cId => cId !== comic.id);
+    await updateDoc(doc(db, "users", userId), { [type]: userData[type] });
+    card.remove();
+  });
+
+  card.addEventListener("click", () => {
+    window.location.href = `reader.html?id=${comic.id}`;
+  });
+
+  return card;
+}
+
+window.goHome = function () { location.href = "index.html"; }
+window.saveProfile = saveProfile;
+</script>
+
+</body>
+</html>

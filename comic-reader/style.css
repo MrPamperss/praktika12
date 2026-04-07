@@ -1,0 +1,301 @@
+html {
+  margin: 0;
+  min-height: 100%;
+  background-color: #0b0b0f;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: radial-gradient(circle at top, #111118, #0b0b0f 70%);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #e4e4e7;
+}
+
+/* HEADER */
+
+.header {
+  padding: 30px 40px;
+  border-bottom: 1px solid #1f1f24;
+  backdrop-filter: blur(10px);
+  background: rgba(10,10,15,0.6);
+}
+
+/* GRID */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 28px;
+  padding: 40px;
+}
+
+/* CARD */
+
+.comic-card {
+  background: linear-gradient(145deg, #16161c, #121218);
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid #1f1f24;
+  display: flex;
+  flex-direction: column;
+  transition: 0.25s ease;
+}
+
+.comic-card:hover {
+  transform: translateY(-8px);
+  border-color: #2d7ef7;
+}
+
+/* POSTER BLOCK — идеальная пропорция 2:3 */
+
+.poster-wrapper {
+  width: 100%;
+  aspect-ratio: 2 / 3;
+  background: #111;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+/* IMAGE */
+
+.poster-wrapper img {
+  width: 100%;
+  height: 100%;
+}
+
+/* INFO */
+
+.comic-info {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex-grow: 1;
+}
+
+.comic-info h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: white;
+  min-height: 40px;
+}
+
+/* BUTTON */
+
+.comic-info button {
+  background: linear-gradient(135deg, #2d7ef7, #1f6fe0);
+  border: none;
+  padding: 10px 14px;
+  border-radius: 10px;
+  color: white;
+  font-size: 13px;
+  cursor: pointer;
+  transition: 0.25s;
+}
+
+.comic-info button:hover {
+  box-shadow: 0 0 18px rgba(45,126,247,0.6);
+}
+
+/* LOADER */
+
+.loader {
+  text-align: center;
+  margin: 60px 0;
+  color: #888;
+}
+
+/* TABS */
+
+.tabs {
+  display: flex;
+  gap: 12px;
+}
+
+.tab {
+  padding: 9px 16px;
+  background-color: #1b1b21;
+  border: 1px solid #2a2a33;
+  border-radius: 10px;
+  color: #cfcfd6;
+  cursor: pointer;
+  font-size: 14px;
+  transition: 0.25s;
+}
+
+.tab:hover {
+  background-color: #24242c;
+}
+
+.tab.active {
+  background: linear-gradient(135deg, #2d7ef7, #1f6fe0);
+  border-color: #2d7ef7;
+  color: white;
+}
+
+/* SEARCH */
+
+.search-wrapper {
+  display: flex;
+  align-items: center;
+  background-color: #1b1b21;
+  border: 1px solid #2a2a33;
+  border-radius: 12px;
+  padding: 0 14px;
+}
+
+#searchInput {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: white;
+  font-size: 14px;
+  padding: 10px 0;
+  width: 200px;
+}
+
+/* AUTH BUTTON */
+
+.auth-btn {
+  padding: 8px 14px;
+  background: linear-gradient(135deg, #2d7ef7, #1f6fe0);
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+/* ===== GLOBAL SCALE 60% ===== */
+
+
+
+/* META INFO (publisher / year) */
+
+.comic-meta {
+  font-size: 12px;
+  color: #8b8b95;
+  margin-bottom: 10px;
+  min-height: 16px;
+}
+
+/* ===== Только главная страница ===== */
+
+.home-page .comic-info h3 {
+  margin: 0 0 4px;
+}
+
+.home-page .comic-meta {
+  margin-bottom: 8px;
+}
+
+/* =========================
+   📱 MOBILE ADAPTIVE
+========================= */
+
+@media (max-width: 768px) {
+
+  .header {
+    padding: 15px 16px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+  }
+
+  .tabs {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .tab {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .search-wrapper {
+    width: 100%;
+  }
+
+  #searchInput {
+    width: 100%;
+  }
+
+  .grid {
+    padding: 20px 16px;
+    gap: 18px;
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .comic-info h3 {
+    font-size: 13px;
+    min-height: auto;
+  }
+
+  .comic-info button {
+    font-size: 12px;
+    padding: 8px;
+  }
+
+  .series-title {
+    font-size: 18px;
+  }
+
+}
+
+/* ===== ИКОНКИ НА КАРТОЧКАХ ===== */
+
+.poster-wrapper{
+position:relative;
+}
+
+.card-actions{
+position:absolute;
+top:8px;
+right:8px;
+display:flex;
+gap:6px;
+opacity:0;
+transition:0.2s;
+}
+
+.comic-card:hover .card-actions{
+opacity:1;
+}
+
+.icon-btn{
+width:28px;
+height:28px;
+display:flex;
+align-items:center;
+justify-content:center;
+border-radius:6px;
+background:rgba(0,0,0,0.6);
+cursor:pointer;
+font-size:16px;
+border:1px solid rgba(255,255,255,0.2);
+}
+
+/* ⭐ */
+.icon-btn.favorite{
+color:#facc15;
+}
+
+.icon-btn.favorite.active{
+background:#facc15;
+color:black;
+}
+
+/* 👁 */
+.icon-btn.viewed{
+color:white;
+}
+
+.icon-btn.viewed.active{
+background:#3b82f6;
+color:white;
+}
+

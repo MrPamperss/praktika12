@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Чтение комикса</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #0f0f12;
+  font-family: Arial, sans-serif;
+  color: white;
+  min-height: 100vh;
+  overflow-y: auto;
+}
+
+/* ===== Верх ===== */
+
+.top-bar {
+  padding-top: 20px;
+  padding-bottom: 10px;
+  text-align: center;
+  position: relative;
+}
+
+.back-btn {
+  position: absolute;
+  left: 15px;
+  top: 18px;
+  background: rgba(0,0,0,0.5);
+  border: none;
+  padding: 6px 14px;
+  border-radius: 8px;
+  color: white;
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.comic-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.comic-subtitle {
+  margin-top: 4px;
+  font-size: 14px;
+  color: rgba(255,255,255,0.6);
+}
+
+/* ===== Чтение ===== */
+
+.reader {
+  margin-top: 20px;
+  margin-bottom: 45px;
+  display: flex;
+  justify-content: center;
+}
+
+.reader img {
+  border-radius: 12px;
+  box-shadow: 0 0 30px rgba(0,0,0,0.7);
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.landscape {
+  width: 120%;        /* увеличено с 80% */
+  max-width: 1350px;  /* увеличено с 900px */
+}
+
+.portrait {
+  width: 90%;         /* увеличено с 60% */
+  max-width: 900px;   /* увеличено с 600px */
+}
+
+/* ===== Стрелки ===== */
+
+.nav-btn {
+  position: fixed;
+  top: 50%;
+  transform: translateY(-50%);
+  min-width: 32px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 20px;
+  border: none;
+  background: rgba(0,0,0,0.4);
+  color: white;
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.prev { left: 12px; }
+.next { right: 12px; }
+
+/* ===== Счётчик ===== */
+
+.page-number {
+  position: fixed;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0,0,0,0.6);
+  padding: 6px 14px;
+  border-radius: 14px;
+  font-size: 12px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 90px;
+  max-width: 90vw;
+  backdrop-filter: blur(6px);
+  transition: width 0.35s cubic-bezier(.4,0,.2,1),
+              padding 0.35s cubic-bezier(.4,0,.2,1);
+}
+
+.page-number:hover {
+  width: 70vw;
+  padding: 8px 16px;
+}
+
+.page-text {
+  position: absolute;
+  transition: opacity 0.25s ease;
+}
+
+.page-number:hover .page-text {
+  opacity: 0;
+}
+
+.page-slider {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  scrollbar-width: none;
+}
+
+.page-slider::-webkit-scrollbar {
+  display: none;
+}
+
+.page-number:hover .page-slider {
+  opacity: 1;
+}
+
+.page-item {
+  min-width: 28px;
+  text-align: center;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: rgba(255,255,255,0.08);
+  cursor: pointer;
+  font-size: 12px;
+  white-space: nowrap;
+  transition: 0.15s;
+}
+
+.page-item:hover {
+  background: rgba(255,255,255,0.2);
+}
+
+.page-item.active {
+  background: rgba(255,255,255,0.35);
+}
+</style>
+</head>
+
+<body>
+
+<div class="top-bar">
+  <button class="back-btn" onclick="location.href='index.html'">← Назад</button>
+  <div class="comic-title" id="comicTitle">Загрузка...</div>
+  <div class="comic-subtitle" id="comicSubtitle"></div>
+</div>
+
+<div class="reader">
+  <img id="pageImage" src="">
+</div>
+
+<button class="nav-btn prev" id="prevBtn">‹</button>
+<button class="nav-btn next" id="nextBtn">›</button>
+
+<div class="page-number" id="pageNumber">
+  <div class="page-text" id="pageText"></div>
+  <div class="page-slider" id="pageSlider"></div>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, doc, getDoc, collection, getDocs, query, orderBy } 
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBPRnDBP0bUB0cRCZdKzvoO_VBzFfVxxeg",
+  authDomain: "comic-reader-2351e.firebaseapp.com",
+  projectId: "comic-reader-2351e",
+  storageBucket: "comic-reader-2351e.firebasestorage.app",
+  messagingSenderId: "108830219636",
+  appId: "1:108830219636:web:c298b66ab7991d5606e021"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+const titleElement = document.getElementById("comicTitle");
+const pageImage = document.getElementById("pageImage");
+const prevBtn = document.getElementById("prevBtn");
+const nextBtn = document.getElementById("nextBtn");
+const pageText = document.getElementById("pageText");
+const pageSlider = document.getElementById("pageSlider");
+
+let pages = [];
+let currentPage = 0;
+let allChapters = [];
+let currentComicNumber = 0;
+let currentSeries = "";
+
+function updatePage() {
+  if (!pages.length) return;
+
+  pageImage.src = pages[currentPage].image;
+
+  pageImage.onload = () => {
+    pageImage.classList.remove("portrait", "landscape");
+    if (pageImage.naturalHeight > pageImage.naturalWidth) {
+      pageImage.classList.add("portrait");
+    } else {
+      pageImage.classList.add("landscape");
+    }
+  };
+
+  pageText.textContent = `${currentPage + 1} / ${pages.length}`;
+  renderSlider();
+  window.scrollTo(0, 0);
+
+  if (currentPage === 0) {
+    const prevChapter = allChapters.find(
+      c =>
+        c.series === currentSeries &&
+        (c.number || 0) === currentComicNumber - 1
+    );
+
+    if (prevChapter) {
+      prevBtn.style.display = "flex";
+      prevBtn.textContent = "← Прошлая глава";
+      prevBtn.onclick = () => {
+        location.href = `reader.html?id=${prevChapter.id}`;
+      };
+    } else {
+      prevBtn.style.display = "none";
+    }
+  } else {
+    prevBtn.style.display = "flex";
+    prevBtn.textContent = "‹";
+    prevBtn.onclick = prevPage;
+  }
+
+  if (currentPage === pages.length - 1) {
+
+    const nextChapter = allChapters.find(
+      c =>
+        c.series === currentSeries &&
+        (c.number || 0) === currentComicNumber + 1
+    );
+
+    if (nextChapter) {
+      nextBtn.style.display = "flex";
+      nextBtn.textContent = "Следующая глава →";
+      nextBtn.onclick = () => {
+        location.href = `reader.html?id=${nextChapter.id}`;
+      };
+    } else {
+      nextBtn.style.display = "none";
+    }
+
+  } else {
+    nextBtn.style.display = "flex";
+    nextBtn.textContent = "›";
+    nextBtn.onclick = nextPage;
+  }
+}
+
+function nextPage() {
+  if (currentPage < pages.length - 1) {
+    currentPage++;
+    updatePage();
+  }
+}
+
+function prevPage() {
+  if (currentPage > 0) {
+    currentPage--;
+    updatePage();
+  }
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowLeft") prevPage();
+  if (e.key === "ArrowRight") nextPage();
+});
+
+pageImage.addEventListener("click", (e) => {
+  const rect = pageImage.getBoundingClientRect();
+  const clickX = e.clientX - rect.left;
+  const width = rect.width;
+  if (clickX < width / 2) prevPage();
+  else nextPage();
+});
+
+function renderSlider() {
+  pageSlider.innerHTML = "";
+
+  pages.forEach((_, index) => {
+    const item = document.createElement("div");
+    item.className = "page-item";
+    item.textContent = index + 1;
+
+    if (index === currentPage) {
+      item.classList.add("active");
+    }
+
+    item.onclick = () => {
+      currentPage = index;
+      updatePage();
+    };
+
+    pageSlider.appendChild(item);
+  });
+
+  const activeItem = pageSlider.querySelector(".page-item.active");
+  if (activeItem) {
+    activeItem.scrollIntoView({
+      behavior: "smooth",
+      inline: "center",
+      block: "nearest"
+    });
+  }
+}
+
+async function loadAllChapters() {
+  const snapshot = await getDocs(collection(db, "comics"));
+
+  allChapters = snapshot.docs
+    .map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    }))
+    .sort((a, b) => (a.number || 0) - (b.number || 0));
+}
+
+async function loadComic() {
+
+  const params = new URLSearchParams(window.location.search);
+  const comicId = params.get("id");
+  if (!comicId) return;
+
+  const comicRef = doc(db, "comics", comicId);
+  const comicSnap = await getDoc(comicRef);
+  if (!comicSnap.exists()) return;
+
+  const comic = comicSnap.data();
+  titleElement.textContent = comic.title || "Без названия";
+  document.getElementById("comicSubtitle").textContent = comic.subtitle || "";
+
+  currentComicNumber = comic.number || 0;
+  currentSeries = comic.series || "";
+
+  const pagesRef = collection(db, "comics", comicId, "pages");
+  const pagesQuery = query(pagesRef, orderBy("order"));
+  const pagesSnap = await getDocs(pagesQuery);
+
+  pagesSnap.forEach(doc => {
+    const data = doc.data();
+    if (data.image) pages.push(data);
+  });
+
+  if (pages.length > 0) {
+    await loadAllChapters();
+    updatePage();
+  }
+}
+
+loadComic();
+
+</script>
+
+</body>
+</html>
